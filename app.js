@@ -117,9 +117,10 @@ function empty(icon, title, desc) {
 function section(title, desc, action = "") {
   return `<div class="section-heading"><div><h2>${title}</h2><p>${desc}</p></div>${action}</div>`;
 }
+const categoryName = (category) => (category ?? "").trim() || "Sem categoria";
 function row(t) {
   const a = data.accounts.find((x) => x.id === t.account_id);
-  return `<div class="row"><div class="row-icon">${uiIcon(t.type === "income" ? "entrada" : "saida")}</div><div class="row-main"><strong>${esc(t.description)}</strong><small>${esc(t.category || "Sem categoria")} · ${esc(a?.name || "Conta")} · ${esc(t.date.split("-").reverse().join("/"))}</small></div><span class="row-value ${t.type === "income" ? "income" : ""}">${t.type === "income" ? "+" : "−"} ${money(t.amount_cents)}</span>${user ? `<button class="row-action" data-delete="transaction" data-id="${t.id}" aria-label="Excluir lançamento">×</button>` : ""}</div>`;
+  return `<div class="row"><div class="row-icon">${uiIcon(t.type === "income" ? "entrada" : "saida")}</div><div class="row-main"><strong>${esc(t.description)}</strong><small>${esc(categoryName(t.category))} · ${esc(a?.name || "Conta")} · ${esc(t.date.split("-").reverse().join("/"))}</small></div><span class="row-value ${t.type === "income" ? "income" : ""}">${t.type === "income" ? "+" : "−"} ${money(t.amount_cents)}</span>${user ? `<button class="row-action" data-delete="transaction" data-id="${t.id}" aria-label="Excluir lançamento">×</button>` : ""}</div>`;
 }
 const defaultGoalCover =
   "linear-gradient(135deg,#c9a4ed 0%,#f4c9dd 52%,#f8dfbd 100%)";
@@ -285,12 +286,12 @@ function movementsView() {
   const income = current.filter(t => t.type === "income").reduce((n,t)=>n+Number(t.amount_cents||0),0);
   const expense = current.filter(t => t.type === "expense").reduce((n,t)=>n+Number(t.amount_cents||0),0);
   const sums = new Map();
-  current.filter(t => t.type === "expense").forEach(t => {const name=(t.category||"Sem categoria").trim()||"Sem categoria";sums.set(name,(sums.get(name)||0)+Number(t.amount_cents||0));});
+  current.filter(t => t.type === "expense").forEach(t => {const name=categoryName(t.category);sums.set(name,(sums.get(name)||0)+Number(t.amount_cents||0));});
   const cats=[...sums].sort((a,b)=>b[1]-a[1]);
   const colors=["#ad87e6","#f49dbd","#f4c872","#88cfb7","#8fb9e4","#c8a4cf"];
   let offset=0;
   const stops=cats.map(([name,value],i)=>{const from=offset;offset+=expense?value/expense*100:0;return colors[i%colors.length]+" "+from+"% "+offset+"%"}).join(",");
-  const visible=movementsCategory?current.filter(t=>(t.category||"Sem categoria").trim()===movementsCategory):current;
+  const visible=movementsCategory?current.filter(t=>categoryName(t.category)===movementsCategory):current;
   const ordered=[...visible].sort((a,b)=>b.date.localeCompare(a.date));
   const chart=expense>0&&!hidden?'<div class="mov-donut" role="img" aria-label="Distribuição dos gastos por categoria" style="background:conic-gradient('+stops+')"><div><strong>'+money(expense)+'</strong><small>Total de saídas</small></div></div>':'<div class="mov-donut empty-chart"><div><strong>'+money(0)+'</strong><small>'+(hidden?'Valores ocultos':'Nenhuma saída')+'</small></div></div>';
   const legend=cats.length?cats.map(([name,value],i)=>'<button type="button" class="mov-legend-item" data-mov-category="'+esc(name)+'" aria-pressed="'+(movementsCategory===name)+'"><i style="background:'+colors[i%colors.length]+'"></i><span>'+esc(name)+'</span><b>'+(hidden?'•••':Math.round(value/expense*100)+'%')+'</b></button>').join(""):'<p class="hint">Quando você registrar saídas, elas aparecerão aqui por categoria.</p>';
@@ -530,8 +531,8 @@ function requireUser() {
   }
   return true;
 }
-const input = (label, name, type = "text", extra = "") =>
-  `<div class="field"><label for="f-${name}">${label}</label><input id="f-${name}" name="${name}" type="${type}" required ${extra}></div>`;
+const input = (label, name, type = "text", extra = "", required = true) =>
+  `<div class="field"><label for="f-${name}">${label}</label><input id="f-${name}" name="${name}" type="${type}" ${required ? "required" : ""} ${extra}></div>`;
 function openForm(type, id) {
   if (!requireUser()) return;
   if (type === "transaction" && !data.accounts.some((a) => a.kind === "cash")) {
@@ -629,6 +630,7 @@ function openForm(type, id) {
         "deadline",
         "date",
         `value="${esc(g?.deadline || "")}"`,
+        false,
       );
   }
   if (type === "contribution") {
