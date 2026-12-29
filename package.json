@@ -1,0 +1,10 @@
+{
+  "name": "gaybe",
+  "private": true,
+  "scripts": {
+    "test": "node --check app.js && node --test tests/mobile.test.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0"
+  }
+}
